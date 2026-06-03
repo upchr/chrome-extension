@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动填写登录助手</title>
+    <style>
+        /* ========== 全局样式 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 360px;
+            min-height: 200px;
+            max-height: 520px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f7fa;
+            color: #303133;
+            overflow-y: auto;
+        }
+
+        /* ========== 头部 ========== */
+        .header {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-icon {
+            font-size: 24px;
+        }
+
+        .header h1 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .header-btn {
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #fff;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.2s;
+        }
+
+        .header-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        /* ========== 当前域名 ========== */
+        .domain-bar {
+            background: #fff;
+            padding: 12px 20px;
+            border-bottom: 1px solid #ebeef5;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .domain-icon {
+            font-size: 16px;
+        }
+
+        .domain-text {
+            font-size: 13px;
+            color: #606266;
+            font-weight: 500;
+            word-break: break-all;
+        }
+
+        .form-status {
+            margin-left: auto;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 500;
+        }
+
+        .form-status.found {
+            background: #f0f9eb;
+            color: #67c23a;
+        }
+
+        .form-status.not-found {
+            background: #fef0f0;
+            color: #f56c6c;
+        }
+
+        /* ========== 添加账号区域 ========== */
+        .add-section {
+            background: #fff;
+            padding: 16px 20px;
+            border-bottom: 1px solid #ebeef5;
+        }
+
+        .section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #303133;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-group {
+            margin-bottom: 10px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: #909399;
+            margin-bottom: 4px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #dcdfe6;
+            border-radius: 6px;
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+            background: #fff;
+        }
+
+        .form-group input:focus {
+            border-color: #409eff;
+        }
+
+        /* 密码输入框带切换按钮 */
+        .password-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .password-wrapper input {
+            padding-right: 38px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 4px;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+
+        .password-toggle:hover {
+            background: #f0f0f0;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        .btn-save {
+            width: 100%;
+            padding: 10px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 4px;
+        }
+
+        .btn-save:hover {
+            background: #66b1ff;
+        }
+
+        .btn-save:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-pick {
+            width: 100%;
+            padding: 10px;
+            background: #67c23a;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 6px;
+        }
+
+        .btn-pick:hover {
+            background: #85ce61;
+        }
+
+        /* ========== 选择器提示 ========== */
+        .selector-hint {
+            font-size: 12px;
+            color: #67c23a;
+            margin-top: 6px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* ========== 账号列表 ========== */
+        .accounts-section {
+            background: #fff;
+            padding: 16px 20px;
+        }
+
+        .account-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 12px;
+            border: 1px solid #ebeef5;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .account-item:hover {
+            border-color: #409eff;
+            background: #f0f7ff;
+        }
+
+        .account-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            font-weight: 600;
+            flex-shrink: 0;
+        }
+
+        .account-info {
+            flex: 1;
+            margin-left: 10px;
+            overflow: hidden;
+        }
+
+        .account-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: #303133;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .account-username {
+            font-size: 12px;
+            color: #909399;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .account-password {
+            font-size: 11px;
+            color: #c0c4cc;
+            font-family: monospace;
+            margin-top: 2px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .account-password:hover {
+            color: #606266;
+        }
+
+        .account-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .action-btn {
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .action-btn.fill {
+            background: #ecf5ff;
+            color: #409eff;
+        }
+
+        .action-btn.fill:hover {
+            background: #409eff;
+            color: #fff;
+        }
+
+        .action-btn.delete {
+            background: #fef0f0;
+            color: #f56c6c;
+        }
+
+        .action-btn.delete:hover {
+            background: #f56c6c;
+            color: #fff;
+        }
+
+        /* ========== 空状态 ========== */
+        .empty-state {
+            text-align: center;
+            padding: 20px;
+            color: #c0c4cc;
+        }
+
+        .empty-state .empty-icon {
+            font-size: 36px;
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            font-size: 13px;
+        }
+
+        /* ========== Toast 提示 ========== */
+        .toast {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-60px);
+            background: #333;
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            z-index: 10000;
+            transition: transform 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.success {
+            background: #67c23a;
+        }
+
+        .toast.error {
+            background: #f56c6c;
+        }
+
+        /* ========== 设置区域 ========== */
+        .settings-section {
+            background: #fff;
+            padding: 12px 20px;
+            border-top: 1px solid #ebeef5;
+        }
+
+        .setting-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 0;
+        }
+
+        .setting-label {
+            font-size: 13px;
+            color: #606266;
+        }
+
+        /* 开关样式 */
+        .switch {
+            position: relative;
+            width: 40px;
+            height: 22px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .switch-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: #dcdfe6;
+            border-radius: 22px;
+            transition: 0.3s;
+        }
+
+        .switch-slider:before {
+            content: '';
+            position: absolute;
+            height: 18px;
+            width: 18px;
+            left: 2px;
+            bottom: 2px;
+            background: #fff;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .switch input:checked + .switch-slider {
+            background: #409eff;
+        }
+
+        .switch input:checked + .switch-slider:before {
+            transform: translateX(18px);
+        }
+
+        /* ========== 快捷键提示 ========== */
+        .shortcut-hint {
+            background: #fff;
+            padding: 8px 20px 12px;
+            border-top: 1px solid #ebeef5;
+            text-align: center;
+        }
+
+        .shortcut-hint span {
+            font-size: 11px;
+            color: #c0c4cc;
+        }
+
+        .shortcut-hint kbd {
+            background: #f5f7fa;
+            border: 1px solid #dcdfe6;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 11px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- 头部 -->
+    <div class="header">
+        <div class="header-left">
+            <span class="header-icon">🔑</span>
+            <h1>自动填写助手</h1>
+        </div>
+        <div class="header-actions">
+            <button class="header-btn" id="optionsBtn" title="管理所有账号">⚙</button>
+        </div>
+    </div>
+
+    <!-- 当前域名 -->
+    <div class="domain-bar">
+        <span class="domain-icon">🌐</span>
+        <span class="domain-text" id="domainText">加载中...</span>
+        <span class="form-status" id="formStatus">检测中</span>
+    </div>
+
+    <!-- 添加账号 -->
+    <div class="add-section">
+        <div class="section-title">📝 添加账号</div>
+        <div class="form-group">
+            <label>账号名称</label>
+            <input type="text" id="accountName" placeholder="例如：工作账号">
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>用户名/邮箱</label>
+                <input type="text" id="accountUsername" placeholder="用户名">
+            </div>
+            <div class="form-group">
+                <label>密码</label>
+                <div class="password-wrapper">
+                    <input type="password" id="accountPassword" placeholder="密码">
+                    <button class="password-toggle" id="passwordToggle" type="button" title="显示/隐藏密码">👁️</button>
+                </div>
+            </div>
+        </div>
+        <button class="btn-save" id="saveBtn">保存账号</button>
+        <button class="btn-pick" id="pickElementsBtn" title="手动选择页面上的用户名框、密码框和登录按钮">🎯 选择元素</button>
+    </div>
+
+    <!-- 已保存账号列表 -->
+    <div class="accounts-section">
+        <div class="section-title">📋 已保存账号</div>
+        <div id="accountList">
+            <div class="empty-state">
+                <div class="empty-icon">📭</div>
+                <p>暂无保存的账号</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置 -->
+    <div class="settings-section">
+        <div class="setting-item">
+            <span class="setting-label">自动提交登录</span>
+            <label class="switch">
+                <input type="checkbox" id="autoSubmit">
+                <span class="switch-slider"></span>
+            </label>
+        </div>
+    </div>
+
+    <!-- 快捷键提示 -->
+    <div class="shortcut-hint">
+        <span>快捷键：<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 快速填写</span>
+    </div>
+
+    <script src="popup.js"></script>
+</body>
+</html>

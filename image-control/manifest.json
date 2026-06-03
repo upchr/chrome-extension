@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "Image Control Pro",
+  "version": "1.4",
+  "description": "支持动态图片的控制器，显示图片数量",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "图片控制器"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

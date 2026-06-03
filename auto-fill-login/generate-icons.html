@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>生成插件图标</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: #f0f2f5;
+            gap: 20px;
+        }
+        h1 { font-size: 20px; color: #303133; }
+        .icons { display: flex; gap: 24px; }
+        .icon-box { text-align: center; }
+        .icon-box canvas { border: 1px solid #ddd; border-radius: 8px; }
+        .icon-box p { margin-top: 8px; font-size: 13px; color: #909399; }
+        button {
+            padding: 12px 32px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:hover { background: #66b1ff; }
+        .hint { font-size: 13px; color: #909399; max-width: 500px; text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>🔑 生成插件图标</h1>
+    <div class="icons">
+        <div class="icon-box"><canvas id="c16" width="16" height="16"></canvas><p>16x16</p></div>
+        <div class="icon-box"><canvas id="c48" width="48" height="48"></canvas><p>48x48</p></div>
+        <div class="icon-box"><canvas id="c128" width="128" height="128"></canvas><p>128x128</p></div>
+    </div>
+    <button onclick="downloadIcons()">下载所有图标</button>
+    <p class="hint">点击按钮下载图标 PNG 文件，然后将它们放入插件的 icons 目录中。</p>
+
+    <script>
+        // 绘制图标
+        function drawIcon(canvas) {
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+            const scale = size / 128;
+
+            // 背景渐变
+            const gradient = ctx.createLinearGradient(0, 0, size, size);
+            gradient.addColorStop(0, '#667eea');
+            gradient.addColorStop(1, '#764ba2');
+            ctx.fillStyle = gradient;
+
+            // 圆角矩形
+            const r = 24 * scale;
+            ctx.beginPath();
+            ctx.moveTo(r, 0);
+            ctx.lineTo(size - r, 0);
+            ctx.quadraticCurveTo(size, 0, size, r);
+            ctx.lineTo(size, size - r);
+            ctx.quadraticCurveTo(size, size, size - r, size);
+            ctx.lineTo(r, size);
+            ctx.quadraticCurveTo(0, size, 0, size - r);
+            ctx.lineTo(0, r);
+            ctx.quadraticCurveTo(0, 0, r, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // 钥匙图标
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#ffffff';
+            const cx = size * 0.42;
+            const cy = size * 0.38;
+            const keyR = size * 0.16;
+
+            // 钥匙头（圆形）
+            ctx.lineWidth = Math.max(2, size * 0.06);
+            ctx.beginPath();
+            ctx.arc(cx, cy, keyR, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 钥匙杆
+            ctx.beginPath();
+            ctx.moveTo(cx + keyR * 0.7, cy + keyR * 0.7);
+            ctx.lineTo(cx + size * 0.35, cy + size * 0.35);
+            ctx.stroke();
+
+            // 钥匙齿
+            const teethX = cx + size * 0.25;
+            const teethY = cy + size * 0.25;
+            ctx.beginPath();
+            ctx.moveTo(teethX, teethY);
+            ctx.lineTo(teethX + size * 0.08, teethY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(teethX + size * 0.05, teethY + size * 0.08);
+            ctx.lineTo(teethX + size * 0.13, teethY + size * 0.08);
+            ctx.stroke();
+        }
+
+        // 绘制三个尺寸
+        drawIcon(document.getElementById('c16'));
+        drawIcon(document.getElementById('c48'));
+        drawIcon(document.getElementById('c128'));
+
+        // 下载图标
+        function downloadIcons() {
+            [16, 48, 128].forEach(size => {
+                const canvas = document.getElementById('c' + size);
+                const link = document.createElement('a');
+                link.download = `icon${size}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>

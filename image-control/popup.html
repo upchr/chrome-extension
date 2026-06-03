@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+body {
+  width: 280px;
+  padding: 15px;
+  margin: 0;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+.container {
+  background: white;
+  border-radius: 12px;
+  padding: 15px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+}
+h3 {
+  margin: 0 0 12px 0;
+  font-size: 18px;
+  text-align: center;
+  color: #333;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.stats {
+  background: #f8f9fa;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  margin: 8px 0;
+  font-size: 14px;
+}
+.stat-label {
+  color: #666;
+  font-weight: 500;
+}
+.stat-value {
+  color: #333;
+  font-weight: bold;
+  font-size: 18px;
+}
+.progress-bar {
+  margin: 12px 0;
+  height: 8px;
+  background: #e0e0e0;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #4CAF50, #8BC34A);
+  transition: width 0.3s ease;
+  border-radius: 4px;
+}
+button {
+  width: 100%;
+  padding: 10px;
+  margin: 6px 0;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+}
+#hide {
+  background: #dc3545;
+  color: white;
+}
+#show {
+  background: #28a745;
+  color: white;
+}
+#toggle {
+  background: #007bff;
+  color: white;
+}
+#refresh {
+  background: #6c757d;
+  color: white;
+  font-size: 12px;
+}
+.status-area {
+  margin-top: 12px;
+  padding: 8px;
+  text-align: center;
+  font-size: 11px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  color: #666;
+}
+#tempStatus {
+  min-height: 16px;
+  font-size: 11px;
+  margin-top: 5px;
+}
+.info {
+  font-size: 10px;
+  text-align: center;
+  color: #999;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #e0e0e0;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h3>
+    <span>🖼️</span>
+    <span>图片控制器</span>
+  </h3>
+  
+  <div class="stats">
+    <div class="stat-item">
+      <span class="stat-label">📊 总图片数</span>
+      <span class="stat-value" id="totalCount">0</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">👁️ 可见图片</span>
+      <span class="stat-value" id="visibleCount" style="color: #28a745;">0</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">🙈 隐藏图片</span>
+      <span class="stat-value" id="hiddenCount" style="color: #dc3545;">0</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+    </div>
+  </div>
+  
+  <button id="hide">🙈 隐藏所有图片</button>
+  <button id="show">🐵 显示所有图片</button>
+  <button id="toggle">🔄 隐藏图片</button>
+  <button id="refresh">🔄 刷新统计</button>
+  
+  <div class="status-area">
+    <div id="status">✅ 就绪</div>
+    <div id="tempStatus"></div>
+  </div>
+  <div class="info">
+    ✨ 支持弹窗、动态加载<br>
+    📊 实时统计图片数量
+  </div>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>

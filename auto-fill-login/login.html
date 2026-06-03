@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模拟登录页面 - 自动填写插件测试</title>
+    <style>
+        /* ========== CSS 变量（主题切换） ========== */
+        :root {
+            --bg-primary: #f0f2f5;
+            --bg-card: #ffffff;
+            --bg-input: #f5f7fa;
+            --border-input: #dcdfe6;
+            --border-input-focus: #409eff;
+            --text-primary: #303133;
+            --text-secondary: #909399;
+            --text-link: #409eff;
+            --btn-primary: #409eff;
+            --btn-primary-hover: #66b1ff;
+            --btn-danger: #f56c6c;
+            --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.1);
+            --shadow-input: 0 2px 8px rgba(64, 158, 255, 0.15);
+            --highlight-fill: rgba(64, 158, 255, 0.15);
+            --gradient-start: #667eea;
+            --gradient-end: #764ba2;
+            --social-bg: #f5f7fa;
+            --divider-color: #dcdfe6;
+            --tab-active-bg: #409eff;
+            --tab-active-text: #ffffff;
+            --tab-inactive-bg: #f5f7fa;
+            --tab-inactive-text: #606266;
+            --toast-bg: #333;
+            --toast-text: #fff;
+        }
+
+        /* 暗色主题 */
+        [data-theme="dark"] {
+            --bg-primary: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-input: #0f3460;
+            --border-input: #2a3a5c;
+            --border-input-focus: #4fc3f7;
+            --text-primary: #e0e0e0;
+            --text-secondary: #9e9e9e;
+            --text-link: #4fc3f7;
+            --btn-primary: #4fc3f7;
+            --btn-primary-hover: #81d4fa;
+            --btn-danger: #ef5350;
+            --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --shadow-input: 0 2px 8px rgba(79, 195, 247, 0.2);
+            --highlight-fill: rgba(79, 195, 247, 0.15);
+            --gradient-start: #0f3460;
+            --gradient-end: #533483;
+            --social-bg: #0f3460;
+            --divider-color: #2a3a5c;
+            --tab-active-bg: #4fc3f7;
+            --tab-active-text: #1a1a2e;
+            --tab-inactive-bg: #0f3460;
+            --tab-inactive-text: #9e9e9e;
+            --toast-bg: #e0e0e0;
+            --toast-text: #1a1a2e;
+        }
+
+        /* ========== 全局样式 ========== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            transition: background 0.3s ease;
+        }
+
+        /* ========== 主题切换按钮 ========== */
+        .theme-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            border: none;
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 22px;
+            cursor: pointer;
+            box-shadow: var(--shadow-card);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            z-index: 100;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        /* ========== 登录卡片 ========== */
+        .login-container {
+            width: 100%;
+            max-width: 440px;
+        }
+
+        .login-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            box-shadow: var(--shadow-card);
+            overflow: hidden;
+            transition: background 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* ========== 卡片头部 ========== */
+        .login-header {
+            padding: 32px 32px 0;
+            text-align: center;
+        }
+
+        .login-header h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .login-header p {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        /* ========== 标签页切换 ========== */
+        .login-tabs {
+            display: flex;
+            padding: 20px 32px 0;
+            gap: 8px;
+        }
+
+        .login-tab {
+            flex: 1;
+            padding: 10px 0;
+            border: none;
+            border-radius: 8px;
+            background: var(--tab-inactive-bg);
+            color: var(--tab-inactive-text);
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .login-tab.active {
+            background: var(--tab-active-bg);
+            color: var(--tab-active-text);
+        }
+
+        .login-tab:hover:not(.active) {
+            opacity: 0.8;
+        }
+
+        /* ========== 表单区域 ========== */
+        .login-body {
+            padding: 24px 32px 32px;
+        }
+
+        .form-panel {
+            display: none;
+        }
+
+        .form-panel.active {
+            display: block;
+        }
+
+        /* ========== 输入框组 ========== */
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper input {
+            width: 100%;
+            padding: 12px 16px;
+            padding-left: 42px;
+            border: 2px solid var(--border-input);
+            border-radius: 10px;
+            background: var(--bg-input);
+            color: var(--text-primary);
+            font-size: 15px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .input-wrapper input:focus {
+            border-color: var(--border-input-focus);
+            box-shadow: var(--shadow-input);
+        }
+
+        /* 自动填写高亮效果 */
+        .input-wrapper input.filled-highlight {
+            background: var(--highlight-fill);
+            border-color: var(--border-input-focus);
+            animation: fillPulse 0.6s ease;
+        }
+
+        @keyframes fillPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        .input-wrapper .input-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 16px;
+            color: var(--text-secondary);
+            pointer-events: none;
+        }
+
+        .input-wrapper .toggle-password {
+            position: absolute;
+            right: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 16px;
+            padding: 4px;
+        }
+
+        .input-wrapper .toggle-password:hover {
+            color: var(--text-primary);
+        }
+
+        /* ========== 验证码输入 ========== */
+        .code-input-group {
+            display: flex;
+            gap: 12px;
+        }
+
+        .code-input-group input {
+            flex: 1;
+        }
+
+        .code-input-group .send-code-btn {
+            white-space: nowrap;
+            padding: 12px 16px;
+            border: 2px solid var(--btn-primary);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--btn-primary);
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .code-input-group .send-code-btn:hover {
+            background: var(--btn-primary);
+            color: #fff;
+        }
+
+        .code-input-group .send-code-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* ========== 辅助行（记住我 + 忘记密码） ========== */
+        .form-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .remember-me input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: var(--btn-primary);
+            cursor: pointer;
+        }
+
+        .remember-me span {
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .forgot-password {
+            font-size: 14px;
+            color: var(--text-link);
+            text-decoration: none;
+            transition: opacity 0.3s;
+        }
+
+        .forgot-password:hover {
+            opacity: 0.8;
+            text-decoration: underline;
+        }
+
+        /* ========== 登录按钮 ========== */
+        .login-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 10px;
+            background: var(--btn-primary);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .login-btn:hover {
+            background: var(--btn-primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(64, 158, 255, 0.4);
+        }
+
+        .login-btn:active {
+            transform: translateY(0);
+        }
+
+        /* ========== 分割线 ========== */
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 24px 0;
+            gap: 16px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--divider-color);
+        }
+
+        .divider span {
+            font-size: 13px;
+            color: var(--text-secondary);
+            white-space: nowrap;
+        }
+
+        /* ========== 社交媒体登录 ========== */
+        .social-login {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+        }
+
+        .social-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            border: 2px solid var(--divider-color);
+            background: var(--social-bg);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .social-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .social-btn.wechat:hover { border-color: #07c160; }
+        .social-btn.qq:hover { border-color: #12b7f5; }
+        .social-btn.weibo:hover { border-color: #e6162d; }
+        .social-btn.github:hover { border-color: #333; }
+
+        /* ========== 注册提示 ========== */
+        .register-hint {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+
+        .register-hint a {
+            color: var(--text-link);
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .register-hint a:hover {
+            text-decoration: underline;
+        }
+
+        /* ========== Toast 提示 ========== */
+        .toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-100px);
+            background: var(--toast-bg);
+            color: var(--toast-text);
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            z-index: 1000;
+            transition: transform 0.3s ease;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+        }
+
+        .toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* ========== 错误提示 ========== */
+        .error-msg {
+            font-size: 12px;
+            color: var(--btn-danger);
+            margin-top: 4px;
+            display: none;
+        }
+
+        .error-msg.show {
+            display: block;
+        }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 480px) {
+            .login-header, .login-body {
+                padding-left: 20px;
+                padding-right: 20px;
+            }
+
+            .login-tabs {
+                padding-left: 20px;
+                padding-right: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 主题切换按钮 -->
+    <button class="theme-toggle" id="themeToggle" title="切换暗色/亮色模式">🌙</button>
+
+    <!-- Toast 提示 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- 登录卡片 -->
+    <div class="login-container">
+        <div class="login-card">
+            <!-- 头部 -->
+            <div class="login-header">
+                <h1>欢迎登录</h1>
+                <p>自动填写插件测试页面</p>
+            </div>
+
+            <!-- 标签页切换 -->
+            <div class="login-tabs">
+                <button class="login-tab active" data-tab="email">邮箱登录</button>
+                <button class="login-tab" data-tab="username">用户名登录</button>
+                <button class="login-tab" data-tab="phone">手机号登录</button>
+            </div>
+
+            <!-- 表单区域 -->
+            <div class="login-body">
+                <!-- 邮箱/密码登录 -->
+                <form class="form-panel active" id="emailForm" data-form-type="email">
+                    <div class="input-group">
+                        <label for="email">邮箱地址</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">📧</span>
+                            <input type="email" id="email" name="email" placeholder="请输入邮箱地址" autocomplete="email">
+                        </div>
+                        <div class="error-msg" id="emailError">请输入邮箱地址</div>
+                    </div>
+                    <div class="input-group">
+                        <label for="emailPassword">密码</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🔒</span>
+                            <input type="password" id="emailPassword" name="password" placeholder="请输入密码" autocomplete="current-password">
+                            <button type="button" class="toggle-password" data-target="emailPassword">👁</button>
+                        </div>
+                        <div class="error-msg" id="emailPasswordError">请输入密码</div>
+                    </div>
+                    <div class="form-options">
+                        <label class="remember-me">
+                            <input type="checkbox" name="remember" id="rememberEmail">
+                            <span>记住我</span>
+                        </label>
+                        <a href="#" class="forgot-password">忘记密码？</a>
+                    </div>
+                    <button type="submit" class="login-btn">登 录</button>
+                </form>
+
+                <!-- 用户名/密码登录 -->
+                <form class="form-panel" id="usernameForm" data-form-type="username">
+                    <div class="input-group">
+                        <label for="username">用户名</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">👤</span>
+                            <input type="text" id="username" name="username" placeholder="请输入用户名" autocomplete="username">
+                        </div>
+                        <div class="error-msg" id="usernameError">请输入用户名</div>
+                    </div>
+                    <div class="input-group">
+                        <label for="usernamePassword">密码</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">🔒</span>
+                            <input type="password" id="usernamePassword" name="password" placeholder="请输入密码" autocomplete="current-password">
+                            <button type="button" class="toggle-password" data-target="usernamePassword">👁</button>
+                        </div>
+                        <div class="error-msg" id="usernamePasswordError">请输入密码</div>
+                    </div>
+                    <div class="form-options">
+                        <label class="remember-me">
+                            <input type="checkbox" name="remember" id="rememberUsername">
+                            <span>记住我</span>
+                        </label>
+                        <a href="#" class="forgot-password">忘记密码？</a>
+                    </div>
+                    <button type="submit" class="login-btn">登 录</button>
+                </form>
+
+                <!-- 手机号/验证码登录 -->
+                <form class="form-panel" id="phoneForm" data-form-type="phone">
+                    <div class="input-group">
+                        <label for="phone">手机号</label>
+                        <div class="input-wrapper">
+                            <span class="input-icon">📱</span>
+                            <input type="tel" id="phone" name="phone" placeholder="请输入手机号" autocomplete="tel">
+                        </div>
+                        <div class="error-msg" id="phoneError">请输入手机号</div>
+                    </div>
+                    <div class="input-group">
+                        <label for="verifyCode">验证码</label>
+                        <div class="code-input-group">
+                            <div class="input-wrapper" style="flex:1">
+                                <span class="input-icon">🔑</span>
+                                <input type="text" id="verifyCode" name="code" placeholder="请输入验证码" autocomplete="one-time-code">
+                            </div>
+                            <button type="button" class="send-code-btn" id="sendCodeBtn">发送验证码</button>
+                        </div>
+                        <div class="error-msg" id="codeError">请输入验证码</div>
+                    </div>
+                    <div class="form-options">
+                        <label class="remember-me">
+                            <input type="checkbox" name="remember" id="rememberPhone">
+                            <span>记住我</span>
+                        </label>
+                        <a href="#" class="forgot-password">忘记密码？</a>
+                    </div>
+                    <button type="submit" class="login-btn">登 录</button>
+                </form>
+
+                <!-- 分割线 -->
+                <div class="divider">
+                    <span>其他登录方式</span>
+                </div>
+
+                <!-- 社交媒体登录 -->
+                <div class="social-login">
+                    <button class="social-btn wechat" title="微信登录">💬</button>
+                    <button class="social-btn qq" title="QQ登录">🐧</button>
+                    <button class="social-btn weibo" title="微博登录">📝</button>
+                    <button class="social-btn github" title="GitHub登录">🐙</button>
+                </div>
+
+                <!-- 注册提示 -->
+                <div class="register-hint">
+                    还没有账号？<a href="#">立即注册</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* ========== 标签页切换 ========== */
+        const tabs = document.querySelectorAll('.login-tab');
+        const panels = document.querySelectorAll('.form-panel');
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // 移除所有 active
+                tabs.forEach(t => t.classList.remove('active'));
+                panels.forEach(p => p.classList.remove('active'));
+                // 激活当前
+                tab.classList.add('active');
+                const targetPanel = document.getElementById(tab.dataset.tab + 'Form');
+                if (targetPanel) targetPanel.classList.add('active');
+            });
+        });
+
+        /* ========== 显示/隐藏密码 ========== */
+        document.querySelectorAll('.toggle-password').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const input = document.getElementById(btn.dataset.target);
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    btn.textContent = '🙈';
+                } else {
+                    input.type = 'password';
+                    btn.textContent = '👁';
+                }
+            });
+        });
+
+        /* ========== Toast 提示 ========== */
+        function showToast(message, duration = 3000) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), duration);
+        }
+
+        /* ========== 表单验证 ========== */
+        function validateField(inputId, errorId) {
+            const input = document.getElementById(inputId);
+            const error = document.getElementById(errorId);
+            if (!input.value.trim()) {
+                error.classList.add('show');
+                input.style.borderColor = 'var(--btn-danger)';
+                return false;
+            }
+            error.classList.remove('show');
+            input.style.borderColor = '';
+            return true;
+        }
+
+        // 输入时清除错误提示
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('input', () => {
+                const errorEl = input.closest('.input-group').querySelector('.error-msg');
+                if (errorEl) errorEl.classList.remove('show');
+                input.style.borderColor = '';
+            });
+        });
+
+        /* ========== 邮箱登录 ========== */
+        document.getElementById('emailForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const valid1 = validateField('email', 'emailError');
+            const valid2 = validateField('emailPassword', 'emailPasswordError');
+            if (valid1 && valid2) {
+                const email = document.getElementById('email').value;
+                const password = document.getElementById('emailPassword').value;
+                console.log('【邮箱登录】邮箱:', email, '密码:', password);
+                showToast('登录成功！请查看控制台输出');
+                // 记住账号
+                if (document.getElementById('rememberEmail').checked) {
+                    localStorage.setItem('savedEmail', email);
+                } else {
+                    localStorage.removeItem('savedEmail');
+                }
+            }
+        });
+
+        /* ========== 用户名登录 ========== */
+        document.getElementById('usernameForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const valid1 = validateField('username', 'usernameError');
+            const valid2 = validateField('usernamePassword', 'usernamePasswordError');
+            if (valid1 && valid2) {
+                const username = document.getElementById('username').value;
+                const password = document.getElementById('usernamePassword').value;
+                console.log('【用户名登录】用户名:', username, '密码:', password);
+                showToast('登录成功！请查看控制台输出');
+                if (document.getElementById('rememberUsername').checked) {
+                    localStorage.setItem('savedUsername', username);
+                } else {
+                    localStorage.removeItem('savedUsername');
+                }
+            }
+        });
+
+        /* ========== 手机号登录 ========== */
+        document.getElementById('phoneForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const valid1 = validateField('phone', 'phoneError');
+            const valid2 = validateField('verifyCode', 'codeError');
+            if (valid1 && valid2) {
+                const phone = document.getElementById('phone').value;
+                const code = document.getElementById('verifyCode').value;
+                console.log('【手机号登录】手机号:', phone, '验证码:', code);
+                showToast('登录成功！请查看控制台输出');
+                if (document.getElementById('rememberPhone').checked) {
+                    localStorage.setItem('savedPhone', phone);
+                } else {
+                    localStorage.removeItem('savedPhone');
+                }
+            }
+        });
+
+        /* ========== 发送验证码（模拟） ========== */
+        document.getElementById('sendCodeBtn').addEventListener('click', () => {
+            const btn = document.getElementById('sendCodeBtn');
+            const phone = document.getElementById('phone').value.trim();
+            if (!phone) {
+                document.getElementById('phoneError').classList.add('show');
+                return;
+            }
+            // 模拟倒计时
+            btn.disabled = true;
+            let countdown = 60;
+            btn.textContent = countdown + 's';
+            const timer = setInterval(() => {
+                countdown--;
+                btn.textContent = countdown + 's';
+                if (countdown <= 0) {
+                    clearInterval(timer);
+                    btn.disabled = false;
+                    btn.textContent = '发送验证码';
+                }
+            }, 1000);
+            console.log('【验证码】已发送至:', phone, '模拟验证码: 123456');
+            showToast('验证码已发送（模拟：123456）');
+        });
+
+        /* ========== 主题切换 ========== */
+        const themeToggle = document.getElementById('themeToggle');
+        // 读取保存的主题
+        const savedTheme = localStorage.getItem('loginTheme') || 'light';
+        if (savedTheme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            themeToggle.textContent = '☀️';
+        }
+
+        themeToggle.addEventListener('click', () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            if (isDark) {
+                document.documentElement.removeAttribute('data-theme');
+                themeToggle.textContent = '🌙';
+                localStorage.setItem('loginTheme', 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                themeToggle.textContent = '☀️';
+                localStorage.setItem('loginTheme', 'dark');
+            }
+        });
+
+        /* ========== 恢复记住的账号 ========== */
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedEmail = localStorage.getItem('savedEmail');
+            if (savedEmail) {
+                document.getElementById('email').value = savedEmail;
+                document.getElementById('rememberEmail').checked = true;
+            }
+            const savedUsername = localStorage.getItem('savedUsername');
+            if (savedUsername) {
+                document.getElementById('username').value = savedUsername;
+                document.getElementById('rememberUsername').checked = true;
+            }
+            const savedPhone = localStorage.getItem('savedPhone');
+            if (savedPhone) {
+                document.getElementById('phone').value = savedPhone;
+                document.getElementById('rememberPhone').checked = true;
+            }
+        });
+    </script>
+</body>
+</html>

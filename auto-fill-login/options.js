@@ -302,6 +302,7 @@ function bindEvents() {
                 if (!(await requirePasswordConfirm())) return;
                 var result = await chrome.storage.local.get('accounts');
                 var accounts = result.accounts || {};
+                await Backup.createSnapshot(accounts, '删除站点 ' + domain);
                 delete accounts[domain];
                 await chrome.storage.local.set({ accounts: accounts });
                 showToast('已删除', 'success');
@@ -321,6 +322,7 @@ function bindEvents() {
                 if (!(await requirePasswordConfirm())) return;
                 var result = await chrome.storage.local.get('accounts');
                 var accounts = result.accounts || {};
+                await Backup.createSnapshot(accounts, '删除账号');
                 if (accounts[domain]) {
                     accounts[domain] = accounts[domain].filter(function(acc) {
                         return acc.id !== accountId;
@@ -480,6 +482,146 @@ changePwdModal.addEventListener('click', function(e) {
     }
 });
 
+/* ========== 备份恢复 ========== */
+var backupModal = document.getElementById('backupModal');
+
+document.getElementById('backupBtn').addEventListener('click', async function() {
+    backupModal.classList.add('show');
+    await renderBackupList();
+});
+
+document.getElementById('backupCloseBtn').addEventListener('click', function() {
+    backupModal.classList.remove('show');
+});
+
+backupModal.addEventListener('click', function(e) {
+    if (e.target === backupModal) {
+        backupModal.classList.remove('show');
+    }
+});
+
+/* ========== 设置 ========== */
+var settingsModal = document.getElementById('settingsModal');
+
+document.getElementById('settingsBtn').addEventListener('click', async function() {
+    settingsModal.classList.add('show');
+    // 加载当前设置
+    var settings = await Security.getSettings();
+    document.getElementById('exportDirInput').value = settings.exportDir || 'AutoFillBackup';
+    document.getElementById('exportIntervalInput').value = settings.exportIntervalDays || 7;
+    document.getElementById('sessionTimeoutInput').value = settings.sessionTimeout || 5;
+    document.getElementById('settingsError').textContent = '';
+});
+
+document.getElementById('settingsCancelBtn').addEventListener('click', function() {
+    settingsModal.classList.remove('show');
+});
+
+settingsModal.addEventListener('click', function(e) {
+    if (e.target === settingsModal) {
+        settingsModal.classList.remove('show');
+    }
+});
+
+document.getElementById('settingsSaveBtn').addEventListener('click', async function() {
+    var exportDir = document.getElementById('exportDirInput').value.trim();
+    var intervalDays = parseInt(document.getElementById('exportIntervalInput').value, 10);
+    var sessionTimeout = parseInt(document.getElementById('sessionTimeoutInput').value, 10);
+    var errorEl = document.getElementById('settingsError');
+
+    // 校验目录名（不能包含特殊字符）
+    if (exportDir && /[\\/:*?"<>|]/.test(exportDir)) {
+        errorEl.textContent = '目录名不能包含 \\ / : * ? " < > |';
+        return;
+    }
+
+    if (isNaN(intervalDays) || intervalDays < 1 || intervalDays > 90) {
+        errorEl.textContent = '提醒间隔需在 1-90 天之间';
+        return;
+    }
+
+    if (isNaN(sessionTimeout) || sessionTimeout < 1 || sessionTimeout > 60) {
+        errorEl.textContent = '会话超时需在 1-60 分钟之间';
+        return;
+    }
+
+    var settings = {
+        exportDir: exportDir || 'AutoFillBackup',
+        exportIntervalDays: intervalDays,
+        sessionTimeout: sessionTimeout
+    };
+
+    await Security.saveSettings(settings);
+    settingsModal.classList.remove('show');
+    showToast('设置已保存', 'success');
+});
+
+async function renderBackupList() {
+    var backups = await Backup.getBackups();
+    var container = document.getElementById('backupList');
+
+    if (backups.length === 0) {
+        container.innerHTML =
+            '<div style="text-align:center;color:#c0c4cc;padding:30px">' +
+                '<div style="font-size:32px;margin-bottom:8px">📭</div>' +
+                '<div>暂无备份记录</div>' +
+                '<div style="font-size:12px;margin-top:4px">账号数据变更时会自动创建备份</div>' +
+            '</div>';
+        return;
+    }
+
+    var html = '';
+    for (var i = 0; i < backups.length; i++) {
+        var bak = backups[i];
+        html +=
+            '<div style="border:1px solid #ebeef5;border-radius:8px;padding:14px;margin-bottom:10px">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+                    '<div>' +
+                        '<div style="font-size:14px;font-weight:600;color:#303133">' + Backup.formatTime(bak.timestamp) + '</div>' +
+                        '<div style="font-size:12px;color:#909399;margin-top:2px">' + escapeHtml(bak.reason) + '</div>' +
+                    '</div>' +
+                    '<div style="text-align:right">' +
+                        '<div style="font-size:12px;color:#606266">' + bak.domainCount + ' 个站点</div>' +
+                        '<div style="font-size:12px;color:#909399">' + bak.accountCount + ' 个账号</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="display:flex;gap:8px">' +
+                    '<button class="modal-btn primary" style="flex:1;padding:6px 12px;font-size:12px" data-restore="' + escapeAttr(bak.id) + '">恢复此版本</button>' +
+                    '<button class="modal-btn" style="padding:6px 12px;font-size:12px" data-delete-bak="' + escapeAttr(bak.id) + '">删除</button>' +
+                '</div>' +
+            '</div>';
+    }
+
+    container.innerHTML = html;
+
+    // 绑定恢复事件
+    container.querySelectorAll('[data-restore]').forEach(function(btn) {
+        btn.addEventListener('click', async function() {
+            var backupId = btn.dataset.restore;
+            if (!confirm('确定要恢复到此版本吗？当前数据将被替换（恢复前会自动备份）。')) return;
+            if (!(await requirePasswordConfirm())) return;
+            var result = await Backup.restore(backupId);
+            if (result.success) {
+                showToast('已恢复备份', 'success');
+                await loadAllAccounts();
+                await renderBackupList();
+            } else {
+                showToast(result.error, 'error');
+            }
+        });
+    });
+
+    // 绑定删除备份事件
+    container.querySelectorAll('[data-delete-bak]').forEach(function(btn) {
+        btn.addEventListener('click', async function() {
+            if (!confirm('确定要删除此备份吗？')) return;
+            await Backup.deleteBackup(btn.dataset.deleteBak);
+            showToast('备份已删除', 'success');
+            await renderBackupList();
+        });
+    });
+}
+
 /* ========== 导出数据 ========== */
 document.getElementById('exportBtn').addEventListener('click', async function() {
     if (!(await requirePasswordConfirm())) return;
@@ -491,13 +633,41 @@ document.getElementById('exportBtn').addEventListener('click', async function() 
             return;
         }
         var json = JSON.stringify(data, null, 2);
+        var dateStr = new Date().toISOString().slice(0, 10);
+        var defaultName = 'auto-fill-accounts-' + dateStr + '.json';
+
+        // 优先使用 File System Access API（可选择任意位置）
+        if (window.showSaveFilePicker) {
+            try {
+                var handle = await window.showSaveFilePicker({
+                    suggestedName: defaultName,
+                    types: [{
+                        description: 'JSON 文件',
+                        accept: { 'application/json': ['.json'] }
+                    }]
+                });
+                var writable = await handle.createWritable();
+                await writable.write(json);
+                await writable.close();
+                // 记录导出时间
+                await chrome.storage.local.set({ lastExportTime: Date.now() });
+                showToast('导出成功', 'success');
+                return;
+            } catch (e) {
+                if (e.name === 'AbortError') return; // 用户取消
+                // 降级到传统方式
+            }
+        }
+
+        // 降级：传统下载方式
         var blob = new Blob([json], { type: 'application/json' });
         var url = URL.createObjectURL(blob);
         var a = document.createElement('a');
         a.href = url;
-        a.download = 'auto-fill-accounts-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.download = defaultName;
         a.click();
         URL.revokeObjectURL(url);
+        await chrome.storage.local.set({ lastExportTime: Date.now() });
         showToast('导出成功', 'success');
     } catch (error) {
         console.error('导出失败:', error);
@@ -535,6 +705,7 @@ document.getElementById('importConfirmBtn').addEventListener('click', async func
 
         var result = await chrome.storage.local.get('accounts');
         var existingAccounts = result.accounts || {};
+        await Backup.createSnapshot(existingAccounts, '导入数据');
         var importedCount = 0;
 
         var entries = Object.entries(data);
@@ -580,6 +751,7 @@ document.getElementById('deleteSelectedBtn').addEventListener('click', async fun
 
     var result = await chrome.storage.local.get('accounts');
     var accounts = result.accounts || {};
+    await Backup.createSnapshot(accounts, '批量删除');
     var deletedCount = 0;
 
     selectedAccounts.forEach(function(accountId) {

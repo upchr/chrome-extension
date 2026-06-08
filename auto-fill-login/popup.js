@@ -137,6 +137,91 @@ async function unlockApp() {
     await loadAccounts();
     await checkTempSelectors();
     initPasswordToggle();
+    await checkBackupReminder();
+}
+
+/* ========== 备份提醒 ========== */
+
+async function checkBackupReminder() {
+    const reminder = document.getElementById('backupReminder');
+    const reminderText = document.getElementById('backupReminderText');
+    const reminderBtn = document.getElementById('backupReminderBtn');
+    const reminderClose = document.getElementById('backupReminderClose');
+
+    const status = await Backup.checkBackupReminder();
+
+    if (status.needed) {
+        const daysText = status.daysSince >= 999 ? '很久' : status.daysSince;
+        reminderText.textContent = '数据已 ' + daysText + ' 天未导出备份，建议备份到本地';
+        reminder.classList.add('active');
+    } else {
+        reminder.classList.remove('active');
+    }
+
+    // 立即备份按钮
+    reminderBtn.onclick = async () => {
+        reminderBtn.textContent = '导出中...';
+        reminderBtn.disabled = true;
+
+        try {
+            const result = await chrome.storage.local.get('accounts');
+            const accounts = result.accounts || {};
+            if (Object.keys(accounts).length === 0) {
+                showToast('没有数据可导出', 'error');
+                return;
+            }
+
+            const json = JSON.stringify(accounts, null, 2);
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const defaultName = 'auto-fill-backup-' + dateStr + '.json';
+
+            // 优先使用 File System Access API（选择任意位置）
+            if (window.showSaveFilePicker) {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName: defaultName,
+                        types: [{
+                            description: 'JSON 文件',
+                            accept: { 'application/json': ['.json'] }
+                        }]
+                    });
+                    const writable = await handle.createWritable();
+                    await writable.write(json);
+                    await writable.close();
+                    await chrome.storage.local.set({ lastExportTime: Date.now() });
+                    showToast('备份成功', 'success');
+                    reminder.classList.remove('active');
+                    return;
+                } catch (e) {
+                    if (e.name === 'AbortError') return; // 用户取消
+                    // 降级到自动下载
+                }
+            }
+
+            // 降级：自动保存到下载文件夹
+            const autoResult = await Backup.autoExportToFile();
+            if (autoResult.success) {
+                const settings = await Security.getSettings();
+                const dir = settings.exportDir || 'AutoFillBackup';
+                showToast('已导出到下载文件夹/' + dir, 'success');
+                reminder.classList.remove('active');
+            } else {
+                showToast('导出失败: ' + autoResult.error, 'error');
+            }
+        } catch (error) {
+            showToast('导出失败', 'error');
+        } finally {
+            reminderBtn.textContent = '立即备份';
+            reminderBtn.disabled = false;
+        }
+    };
+
+    // 关闭提醒（当天不再提醒）
+    reminderClose.onclick = async () => {
+        reminder.classList.remove('active');
+        // 记录今天为已提醒，避免反复弹出
+        await chrome.storage.local.set({ backupReminderDismissed: Date.now() });
+    };
 }
 
 /**
@@ -422,6 +507,9 @@ saveBtn.addEventListener('click', async () => {
         const result = await chrome.storage.local.get('accounts');
         const accounts = result.accounts || {};
 
+        // 自动备份
+        await Backup.createSnapshot(accounts, '保存账号');
+
         if (!accounts[currentDomain]) {
             accounts[currentDomain] = [];
         }
@@ -511,6 +599,9 @@ async function deleteAccount(accountId) {
     try {
         const result = await chrome.storage.local.get('accounts');
         const accounts = result.accounts || {};
+
+        // 自动备份
+        await Backup.createSnapshot(accounts, '删除账号');
 
         if (accounts[currentDomain]) {
             accounts[currentDomain] = accounts[currentDomain].filter(acc => acc.id !== accountId);

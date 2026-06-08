@@ -595,7 +595,9 @@
         <button class="toolbar-btn primary" id="exportBtn">📤 导出数据</button>
         <button class="toolbar-btn" id="importBtn">📥 导入数据</button>
         <button class="toolbar-btn" id="refreshBtn">🔄 刷新</button>
+        <button class="toolbar-btn" id="backupBtn">💾 恢复备份</button>
         <button class="toolbar-btn" id="changePwdBtn">🔑 修改密码</button>
+        <button class="toolbar-btn" id="settingsBtn">⚙️ 设置</button>
         <button class="toolbar-btn danger" id="lockBtn">🔒 锁定</button>
         <button class="toolbar-btn danger" id="deleteSelectedBtn" disabled>🗑️ 批量删除</button>
         <div class="toolbar-right">
@@ -673,7 +675,49 @@
         </div>
     </div>
 
+    <!-- 备份恢复模态框 -->
+    <div class="modal-overlay" id="backupModal">
+        <div class="modal" style="max-width:560px">
+            <h2>💾 恢复备份</h2>
+            <p style="font-size:13px;color:#909399;margin-bottom:16px">每次账号数据变更时自动创建快照，保留最近 3 个版本。恢复前会自动备份当前数据。</p>
+            <div id="backupList" style="max-height:360px;overflow-y:auto">
+                <div style="text-align:center;color:#c0c4cc;padding:20px">加载中...</div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn" id="backupCloseBtn">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置模态框 -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal" style="max-width:480px">
+            <h2>⚙️ 备份设置</h2>
+            <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:#606266;margin-bottom:6px;font-weight:500">导出子目录名称</label>
+                <input type="text" id="exportDirInput" style="width:100%;padding:10px 12px;border:1px solid #dcdfe6;border-radius:6px;font-size:14px;outline:none" placeholder="AutoFillBackup">
+                <div style="font-size:11px;color:#909399;margin-top:4px">文件将保存到：下载文件夹/[子目录名称]/auto-fill-backup-日期.json</div>
+            </div>
+            <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:#606266;margin-bottom:6px;font-weight:500">备份提醒间隔（天）</label>
+                <input type="number" id="exportIntervalInput" style="width:120px;padding:10px 12px;border:1px solid #dcdfe6;border-radius:6px;font-size:14px;outline:none" min="1" max="90" placeholder="7">
+                <div style="font-size:11px;color:#909399;margin-top:4px">超过此天数未导出备份时，弹窗顶部显示提醒</div>
+            </div>
+            <div style="margin-bottom:16px">
+                <label style="display:block;font-size:13px;color:#606266;margin-bottom:6px;font-weight:500">会话超时（分钟）</label>
+                <input type="number" id="sessionTimeoutInput" style="width:120px;padding:10px 12px;border:1px solid #dcdfe6;border-radius:6px;font-size:14px;outline:none" min="1" max="60" placeholder="5">
+                <div style="font-size:11px;color:#909399;margin-top:4px">解锁后多久需要重新输入密码（1-60分钟）</div>
+            </div>
+            <div id="settingsError" style="font-size:13px;color:#f56c6c;min-height:20px;margin-bottom:8px"></div>
+            <div class="modal-actions">
+                <button class="modal-btn" id="settingsCancelBtn">取消</button>
+                <button class="modal-btn primary" id="settingsSaveBtn">保存设置</button>
+            </div>
+        </div>
+    </div>
+
     <script src="security.js"></script>
+    <script src="backup.js"></script>
     <script src="options.js"></script>
 </body>
 </html>

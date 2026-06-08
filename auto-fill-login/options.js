@@ -7,8 +7,105 @@
 var allAccounts = {};
 var selectedAccounts = new Set();
 
-/* ========== 初始化 ========== */
-document.addEventListener('DOMContentLoaded', loadAllAccounts);
+/* ========== 安全验证 ========== */
+document.addEventListener('DOMContentLoaded', checkSecurity);
+
+async function checkSecurity() {
+    var isSet = await Security.isMasterPasswordSet();
+
+    if (!isSet) {
+        showOptionsScreen('setup');
+        initSetupScreen();
+    } else {
+        var isValid = await Security.isSessionValid();
+        if (isValid) {
+            await unlockOptions();
+        } else {
+            showOptionsScreen('lock');
+            initLockScreen();
+        }
+    }
+}
+
+function showOptionsScreen(screen) {
+    document.getElementById('setupScreen').classList.remove('active');
+    document.getElementById('lockScreen').classList.remove('active');
+
+    if (screen === 'setup') {
+        document.getElementById('setupScreen').classList.add('active');
+    } else if (screen === 'lock') {
+        document.getElementById('lockScreen').classList.add('active');
+    }
+    // 主内容始终可见，锁屏 overlay 遮盖
+}
+
+function initSetupScreen() {
+    var setupPassword = document.getElementById('setupPassword');
+    var setupPasswordConfirm = document.getElementById('setupPasswordConfirm');
+    var setupBtn = document.getElementById('setupBtn');
+    var setupError = document.getElementById('setupError');
+
+    setupPassword.focus();
+
+    setupBtn.addEventListener('click', async function() {
+        var pwd = setupPassword.value;
+        var confirm = setupPasswordConfirm.value;
+
+        if (pwd.length < 4) {
+            setupError.textContent = '密码至少4位';
+            return;
+        }
+        if (pwd !== confirm) {
+            setupError.textContent = '两次输入的密码不一致';
+            return;
+        }
+
+        await Security.setMasterPassword(pwd);
+        setupError.textContent = '';
+        await unlockOptions();
+    });
+
+    setupPasswordConfirm.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') setupBtn.click();
+    });
+}
+
+function initLockScreen() {
+    var lockPasswordInput = document.getElementById('lockPasswordInput');
+    var unlockBtn = document.getElementById('unlockBtn');
+    var lockError = document.getElementById('lockError');
+
+    lockPasswordInput.value = '';
+    lockError.textContent = '';
+    lockPasswordInput.focus();
+
+    var doUnlock = async function() {
+        var pwd = lockPasswordInput.value;
+        if (!pwd) {
+            lockError.textContent = '请输入密码';
+            return;
+        }
+
+        var result = await Security.verifyMasterPassword(pwd);
+        if (result.success) {
+            await unlockOptions();
+        } else {
+            lockError.textContent = result.error;
+            lockPasswordInput.value = '';
+            lockPasswordInput.focus();
+        }
+    };
+
+    unlockBtn.onclick = doUnlock;
+    lockPasswordInput.onkeydown = function(e) {
+        if (e.key === 'Enter') doUnlock();
+    };
+}
+
+async function unlockOptions() {
+    showOptionsScreen('main');
+    await loadAllAccounts();
+}
 
 // 监听 storage 变化，自动刷新显示
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -134,7 +231,7 @@ function renderDomainGroup(domain, accounts) {
             '<table class="account-table">' +
                 '<thead>' +
                     '<tr>' +
-                        '<th style="width:30px"><input type="checkbox" class="select-all-domain" data-domain="' + escapeAttr(domain) + '"></th>' +
+                        '<th><input type="checkbox" class="select-all-domain" data-domain="' + escapeAttr(domain) + '"></th>' +
                         '<th>名称</th>' +
                         '<th>用户名</th>' +
                         '<th>密码</th>' +
@@ -202,6 +299,7 @@ function bindEvents() {
             btn.addEventListener('click', async function() {
                 var domain = btn.dataset.domain;
                 if (!confirm('确定要删除 ' + domain + ' 下的所有账号吗？')) return;
+                if (!(await requirePasswordConfirm())) return;
                 var result = await chrome.storage.local.get('accounts');
                 var accounts = result.accounts || {};
                 delete accounts[domain];
@@ -220,6 +318,7 @@ function bindEvents() {
                 var domain = btn.dataset.domain;
                 var accountId = btn.dataset.id;
                 if (!confirm('确定要删除此账号吗？')) return;
+                if (!(await requirePasswordConfirm())) return;
                 var result = await chrome.storage.local.get('accounts');
                 var accounts = result.accounts || {};
                 if (accounts[domain]) {
@@ -301,6 +400,22 @@ function updateDeleteSelectedBtn() {
         : '🗑️ 批量删除';
 }
 
+/* ========== 密码二次确认 ========== */
+async function requirePasswordConfirm(actionDesc) {
+    var isValid = await Security.isSessionValid();
+    if (isValid) return true;
+
+    var pwd = prompt('此操作需要密码确认，请输入访问密码：');
+    if (!pwd) return false;
+
+    var result = await Security.verifyMasterPassword(pwd);
+    if (!result.success) {
+        showToast(result.error, 'error');
+        return false;
+    }
+    return true;
+}
+
 /* ========== 搜索 ========== */
 document.getElementById('searchInput').addEventListener('input', function(e) {
     renderAccountGroups(e.target.value.trim());
@@ -312,8 +427,62 @@ document.getElementById('refreshBtn').addEventListener('click', async function()
     showToast('已刷新', 'success');
 });
 
+/* ========== 锁定按钮 ========== */
+document.getElementById('lockBtn').addEventListener('click', async function() {
+    await Security.lock();
+    showOptionsScreen('lock');
+    initLockScreen();
+});
+
+/* ========== 修改密码 ========== */
+var changePwdModal = document.getElementById('changePwdModal');
+
+document.getElementById('changePwdBtn').addEventListener('click', function() {
+    changePwdModal.classList.add('show');
+    document.getElementById('oldPwdInput').value = '';
+    document.getElementById('newPwdInput').value = '';
+    document.getElementById('confirmPwdInput').value = '';
+    document.getElementById('changePwdError').textContent = '';
+    document.getElementById('oldPwdInput').focus();
+});
+
+document.getElementById('changePwdCancelBtn').addEventListener('click', function() {
+    changePwdModal.classList.remove('show');
+});
+
+document.getElementById('changePwdConfirmBtn').addEventListener('click', async function() {
+    var oldPwd = document.getElementById('oldPwdInput').value;
+    var newPwd = document.getElementById('newPwdInput').value;
+    var confirmPwd = document.getElementById('confirmPwdInput').value;
+    var errorEl = document.getElementById('changePwdError');
+
+    if (newPwd.length < 4) {
+        errorEl.textContent = '新密码至少4位';
+        return;
+    }
+    if (newPwd !== confirmPwd) {
+        errorEl.textContent = '两次输入的新密码不一致';
+        return;
+    }
+
+    var result = await Security.changeMasterPassword(oldPwd, newPwd);
+    if (result.success) {
+        changePwdModal.classList.remove('show');
+        showToast('密码修改成功', 'success');
+    } else {
+        errorEl.textContent = result.error;
+    }
+});
+
+changePwdModal.addEventListener('click', function(e) {
+    if (e.target === changePwdModal) {
+        changePwdModal.classList.remove('show');
+    }
+});
+
 /* ========== 导出数据 ========== */
 document.getElementById('exportBtn').addEventListener('click', async function() {
+    if (!(await requirePasswordConfirm())) return;
     try {
         var result = await chrome.storage.local.get('accounts');
         var data = result.accounts || {};
@@ -407,6 +576,7 @@ importModal.addEventListener('click', function(e) {
 document.getElementById('deleteSelectedBtn').addEventListener('click', async function() {
     if (selectedAccounts.size === 0) return;
     if (!confirm('确定要删除选中的 ' + selectedAccounts.size + ' 个账号吗？')) return;
+    if (!(await requirePasswordConfirm())) return;
 
     var result = await chrome.storage.local.get('accounts');
     var accounts = result.accounts || {};

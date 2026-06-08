@@ -204,6 +204,7 @@
         .account-table {
             width: 100%;
             border-collapse: collapse;
+            table-layout: fixed;
         }
 
         .account-table th {
@@ -214,6 +215,8 @@
             font-weight: 500;
             border-bottom: 1px solid #ebeef5;
             white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         .account-table td {
@@ -221,7 +224,26 @@
             font-size: 13px;
             border-bottom: 1px solid #f5f5f5;
             vertical-align: middle;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
+
+        /* 固定列宽，确保各站点表格对齐 */
+        .account-table th:nth-child(1),
+        .account-table td:nth-child(1) { width: 36px; }
+        .account-table th:nth-child(2),
+        .account-table td:nth-child(2) { width: 120px; }
+        .account-table th:nth-child(3),
+        .account-table td:nth-child(3) { width: 150px; }
+        .account-table th:nth-child(4),
+        .account-table td:nth-child(4) { width: 110px; }
+        .account-table th:nth-child(5),
+        .account-table td:nth-child(5) { width: auto; min-width: 180px; }
+        .account-table th:nth-child(6),
+        .account-table td:nth-child(6) { width: 130px; }
+        .account-table th:nth-child(7),
+        .account-table td:nth-child(7) { width: 120px; }
 
         .account-table tr:last-child td {
             border-bottom: none;
@@ -243,14 +265,14 @@
         .account-password-cell {
             color: #909399;
             font-family: monospace;
-            max-width: 140px;
+            white-space: normal;
             word-break: break-all;
         }
 
         .account-selectors-cell {
             color: #606266;
             font-size: 12px;
-            max-width: 220px;
+            white-space: normal;
             line-height: 1.5;
         }
 
@@ -424,11 +446,143 @@
 
         .toast.success { background: #67c23a; }
         .toast.error { background: #f56c6c; }
+
+        /* ========== 锁屏界面 ========== */
+        .lock-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #f5f7fa;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+
+        .lock-overlay.active {
+            display: flex;
+        }
+
+        .lock-card {
+            background: #fff;
+            border-radius: 16px;
+            padding: 40px 36px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+            text-align: center;
+            width: 360px;
+        }
+
+        .lock-card .lock-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+        }
+
+        .lock-card .lock-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: #303133;
+            margin-bottom: 8px;
+        }
+
+        .lock-card .lock-desc {
+            font-size: 14px;
+            color: #909399;
+            margin-bottom: 24px;
+        }
+
+        .lock-card input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #dcdfe6;
+            border-radius: 10px;
+            font-size: 16px;
+            text-align: center;
+            letter-spacing: 4px;
+            outline: none;
+            margin-bottom: 16px;
+        }
+
+        .lock-card input:focus {
+            border-color: #409eff;
+        }
+
+        .lock-card .lock-error {
+            font-size: 13px;
+            color: #f56c6c;
+            min-height: 20px;
+            margin-bottom: 8px;
+        }
+
+        .lock-card .lock-btn {
+            width: 100%;
+            padding: 12px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .lock-card .lock-btn:hover { background: #66b1ff; }
+        .lock-card .setup-btn {
+            background: #67c23a;
+        }
+        .lock-card .setup-btn:hover { background: #85ce61; }
+
+        .lock-card .setup-group {
+            text-align: left;
+            margin-bottom: 12px;
+        }
+
+        .lock-card .setup-group label {
+            display: block;
+            font-size: 13px;
+            color: #606266;
+            margin-bottom: 6px;
+        }
+
+        .lock-card .setup-group input {
+            letter-spacing: normal;
+            text-align: left;
+        }
     </style>
 </head>
 <body>
     <!-- Toast -->
     <div class="toast" id="toast"></div>
+
+    <!-- 设置主密码界面 -->
+    <div class="lock-overlay" id="setupScreen">
+        <div class="lock-card">
+            <div class="lock-icon">🛡️</div>
+            <div class="lock-title">设置访问密码</div>
+            <div class="lock-desc">首次使用，请设置密码保护您的账号数据</div>
+            <div class="setup-group">
+                <label>输入密码</label>
+                <input type="password" id="setupPassword" placeholder="至少4位密码" maxlength="32">
+            </div>
+            <div class="setup-group">
+                <label>确认密码</label>
+                <input type="password" id="setupPasswordConfirm" placeholder="再次输入密码" maxlength="32">
+            </div>
+            <div class="lock-error" id="setupError"></div>
+            <button class="setup-btn lock-btn" id="setupBtn">确认设置</button>
+        </div>
+    </div>
+
+    <!-- 锁屏界面 -->
+    <div class="lock-overlay" id="lockScreen">
+        <div class="lock-card">
+            <div class="lock-icon">🔒</div>
+            <div class="lock-title">请输入访问密码</div>
+            <div class="lock-desc">密码保护已启用</div>
+            <input type="password" id="lockPasswordInput" placeholder="输入密码" maxlength="32">
+            <div class="lock-error" id="lockError"></div>
+            <button class="lock-btn" id="unlockBtn">解锁</button>
+        </div>
+    </div>
 
     <!-- 头部 -->
     <div class="page-header">
@@ -441,6 +595,8 @@
         <button class="toolbar-btn primary" id="exportBtn">📤 导出数据</button>
         <button class="toolbar-btn" id="importBtn">📥 导入数据</button>
         <button class="toolbar-btn" id="refreshBtn">🔄 刷新</button>
+        <button class="toolbar-btn" id="changePwdBtn">🔑 修改密码</button>
+        <button class="toolbar-btn danger" id="lockBtn">🔒 锁定</button>
         <button class="toolbar-btn danger" id="deleteSelectedBtn" disabled>🗑️ 批量删除</button>
         <div class="toolbar-right">
             <input type="text" class="search-input" id="searchInput" placeholder="搜索域名或用户名...">
@@ -470,7 +626,22 @@
         <div class="modal">
             <h2>📥 导入数据</h2>
             <p style="font-size:13px;color:#909399;margin-bottom:12px;">粘贴之前导出的 JSON 数据，将合并到现有数据中（同域名同用户名不重复）</p>
-            <textarea id="importData" placeholder="粘贴 JSON 数据..."></textarea>
+            <textarea id="importData" placeholder='粘贴 JSON 数据，格式如下：
+{
+  "example.com": [
+    {
+      "id": "acc_xxx",
+      "name": "工作账号",
+      "username": "user@example.com",
+      "password": "mypassword",
+      "selectors": {
+        "username": "#email",
+        "password": "#pass",
+        "submit": "#login-btn"
+      }
+    }
+  ]
+}'></textarea>
             <div class="modal-actions">
                 <button class="modal-btn" id="importCancelBtn">取消</button>
                 <button class="modal-btn primary" id="importConfirmBtn">导入</button>
@@ -478,6 +649,31 @@
         </div>
     </div>
 
+    <!-- 修改密码模态框 -->
+    <div class="modal-overlay" id="changePwdModal">
+        <div class="modal">
+            <h2>🔑 修改访问密码</h2>
+            <div style="margin-bottom:12px">
+                <label style="display:block;font-size:13px;color:#606266;margin-bottom:6px">旧密码</label>
+                <input type="password" id="oldPwdInput" style="width:100%;padding:10px 12px;border:1px solid #dcdfe6;border-radius:6px;font-size:14px;outline:none" placeholder="输入旧密码">
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="display:block;font-size:13px;color:#606266;margin-bottom:6px">新密码</label>
+                <input type="password" id="newPwdInput" style="width:100%;padding:10px 12px;border:1px solid #dcdfe6;border-radius:6px;font-size:14px;outline:none" placeholder="至少4位新密码">
+            </div>
+            <div style="margin-bottom:12px">
+                <label style="display:block;font-size:13px;color:#606266;margin-bottom:6px">确认新密码</label>
+                <input type="password" id="confirmPwdInput" style="width:100%;padding:10px 12px;border:1px solid #dcdfe6;border-radius:6px;font-size:14px;outline:none" placeholder="再次输入新密码">
+            </div>
+            <div id="changePwdError" style="font-size:13px;color:#f56c6c;min-height:20px;margin-bottom:8px"></div>
+            <div class="modal-actions">
+                <button class="modal-btn" id="changePwdCancelBtn">取消</button>
+                <button class="modal-btn primary" id="changePwdConfirmBtn">确认修改</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="security.js"></script>
     <script src="options.js"></script>
 </body>
 </html>

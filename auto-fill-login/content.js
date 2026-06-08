@@ -450,11 +450,6 @@ function fillAndOptionallySubmit(data) {
     setNativeValue(passwordInput, data.password);
     highlightInput(passwordInput);
 
-    const msg = usedSelectors
-        ? (usernameInput ? '✅ 已按选择器填写用户名和密码' : '✅ 已按选择器填写密码')
-        : (usernameInput ? '✅ 已自动填写用户名和密码' : '✅ 已自动填写密码');
-    showPageToast(msg, 'success');
-
     // 自动提交
     if (data.autoSubmit) {
         setTimeout(() => {
@@ -468,11 +463,16 @@ function fillAndOptionallySubmit(data) {
             }
 
             if (result.success) {
-                showPageToast('🚀 已自动提交登录', 'success');
+                showPageToast('已填写并自动提交登录', 'success');
             } else {
-                showPageToast('⚠️ 未找到提交按钮，请手动点击', 'warning');
+                showPageToast('已填写，未找到提交按钮请手动点击', 'warning');
             }
         }, 1000);
+    } else {
+        const msg = usedSelectors
+            ? (usernameInput ? '已按选择器填写用户名和密码' : '已按选择器填写密码')
+            : (usernameInput ? '已自动填写用户名和密码' : '已自动填写密码');
+        showPageToast(msg, 'success');
     }
 }
 
@@ -608,8 +608,9 @@ function isInDOM(el) {
 async function quickFill() {
     try {
         const domain = window.location.hostname || window.location.href;
-        const result = await chrome.storage.local.get('accounts');
+        const result = await chrome.storage.local.get(['accounts', 'settings']);
         const accounts = result.accounts || {};
+        const settings = result.settings || {};
         const domainAccounts = accounts[domain] || [];
 
         if (domainAccounts.length > 0) {
@@ -617,7 +618,7 @@ async function quickFill() {
             fillAndOptionallySubmit({
                 username: account.username,
                 password: account.password,
-                autoSubmit: false,
+                autoSubmit: settings.autoSubmit || false,
                 selectors: account.selectors || null
             });
         } else {

@@ -162,7 +162,14 @@
       }
     });
     
-    observer.observe(document.body, {
+    const target = document.body || document.documentElement;
+    if (!target) {
+      console.warn('[Image Control] document.body 不可用，等待 DOMContentLoaded');
+      document.addEventListener('DOMContentLoaded', () => setupObserver());
+      return;
+    }
+    
+    observer.observe(target, {
       childList: true,
       subtree: true
     });

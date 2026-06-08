@@ -23,14 +23,121 @@ let currentTabId = null;
 let currentAccounts = [];
 let showPassword = false;
 
-/* ========== 初始化 ========== */
+/* ========== 安全验证（锁屏逻辑） ========== */
+
+const setupScreen = document.getElementById('setupScreen');
+const lockScreen = document.getElementById('lockScreen');
+const mainContent = document.getElementById('mainContent');
+
 document.addEventListener('DOMContentLoaded', async () => {
+    await checkSecurity();
+});
+
+async function checkSecurity() {
+    const isSet = await Security.isMasterPasswordSet();
+
+    if (!isSet) {
+        // 首次使用，显示设置密码界面
+        showScreen('setup');
+        initSetupScreen();
+    } else {
+        // 已设置密码，检查会话
+        const isValid = await Security.isSessionValid();
+        if (isValid) {
+            await unlockApp();
+        } else {
+            showScreen('lock');
+            initLockScreen();
+        }
+    }
+}
+
+function showScreen(screen) {
+    setupScreen.classList.remove('active');
+    lockScreen.classList.remove('active');
+    mainContent.classList.remove('active');
+
+    if (screen === 'setup') {
+        setupScreen.classList.add('active');
+    } else if (screen === 'lock') {
+        lockScreen.classList.add('active');
+    } else {
+        mainContent.classList.add('active');
+    }
+}
+
+function initSetupScreen() {
+    const setupPassword = document.getElementById('setupPassword');
+    const setupPasswordConfirm = document.getElementById('setupPasswordConfirm');
+    const setupBtn = document.getElementById('setupBtn');
+    const setupError = document.getElementById('setupError');
+
+    setupPassword.focus();
+
+    setupBtn.addEventListener('click', async () => {
+        const pwd = setupPassword.value;
+        const confirm = setupPasswordConfirm.value;
+
+        if (pwd.length < 4) {
+            setupError.textContent = '密码至少4位';
+            return;
+        }
+        if (pwd !== confirm) {
+            setupError.textContent = '两次输入的密码不一致';
+            return;
+        }
+
+        await Security.setMasterPassword(pwd);
+        setupError.textContent = '';
+        await unlockApp();
+    });
+
+    // 回车确认
+    setupPasswordConfirm.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') setupBtn.click();
+    });
+}
+
+function initLockScreen() {
+    const lockPasswordInput = document.getElementById('lockPasswordInput');
+    const unlockBtn = document.getElementById('unlockBtn');
+    const lockError = document.getElementById('lockError');
+
+    lockPasswordInput.value = '';
+    lockError.textContent = '';
+    lockPasswordInput.focus();
+
+    const doUnlock = async () => {
+        const pwd = lockPasswordInput.value;
+        if (!pwd) {
+            lockError.textContent = '请输入密码';
+            return;
+        }
+
+        const result = await Security.verifyMasterPassword(pwd);
+        if (result.success) {
+            await unlockApp();
+        } else {
+            lockError.textContent = result.error;
+            lockPasswordInput.value = '';
+            lockPasswordInput.focus();
+        }
+    };
+
+    unlockBtn.onclick = doUnlock;
+    lockPasswordInput.onkeydown = (e) => {
+        if (e.key === 'Enter') doUnlock();
+    };
+}
+
+async function unlockApp() {
+    showScreen('main');
     await loadCurrentDomain();
     await loadSettings();
     await loadAccounts();
     await checkTempSelectors();
     initPasswordToggle();
-});
+}
 
 /**
  * 初始化密码显隐切换
@@ -457,6 +564,20 @@ autoSubmit.addEventListener('change', async () => {
 
 optionsBtn.addEventListener('click', () => {
     chrome.runtime.openOptionsPage();
+});
+
+/* ========== 锁定插件 ========== */
+
+document.getElementById('lockBtn').addEventListener('click', async () => {
+    await Security.lock();
+    showScreen('lock');
+    initLockScreen();
+});
+
+/* ========== 折叠添加账号 ========== */
+
+document.getElementById('addSectionToggle').addEventListener('click', () => {
+    document.getElementById('addSection').classList.toggle('collapsed');
 });
 
 /* ========== Toast 提示 ========== */

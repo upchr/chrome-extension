@@ -1,0 +1,26 @@
+# IDE 配置
+.trae/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 日志文件
+*.log
+npm-debug.log*
+
+# 依赖
+node_modules/
+
+# 扩展打包文件
+*.crx
+*.pem
+*.zip
+
+# 临时文件
+*.tmp
+*.temp
